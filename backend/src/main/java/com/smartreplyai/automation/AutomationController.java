@@ -74,6 +74,15 @@ public class AutomationController {
         return ResponseEntity.ok(ApiResponse.ok("Automation rule deleted", null));
     }
 
+    @PostMapping("/rules/{id}/test")
+    public ResponseEntity<ApiResponse<AutomationExecutionDto>> testRule(@PathVariable("id") UUID id) {
+        UUID businessId = TenantContext.getBusinessId();
+        if (businessId == null) throw new BadRequestException("Active business tenant required");
+
+        AutomationExecutionDto execution = automationEngineService.testRule(businessId, id);
+        return ResponseEntity.ok(ApiResponse.ok("Automation rule tested successfully", execution));
+    }
+
     @GetMapping("/executions")
     public ResponseEntity<ApiResponse<Page<AutomationExecutionDto>>> getExecutions(
             @RequestParam(name = "page", defaultValue = "0") int page,

@@ -110,9 +110,9 @@ public class AdminService {
     public List<AdminBusinessDto> getAllBusinesses() {
         List<Business> businesses = businessRepository.findAll();
         List<Subscription> subscriptions = subscriptionRepository.findAll();
-        Map<UUID, String> businessPlanMap = subscriptions.stream()
-                .filter(s -> s.getBusiness() != null && s.getPlan() != null)
-                .collect(Collectors.toMap(s -> s.getBusiness().getId(), s -> s.getPlan().getName(), (a, b) -> a));
+        Map<UUID, Subscription> businessSubMap = subscriptions.stream()
+                .filter(s -> s.getBusiness() != null)
+                .collect(Collectors.toMap(s -> s.getBusiness().getId(), s -> s, (a, b) -> a));
 
         List<BusinessMember> allMembers = businessMemberRepository.findAll();
         Map<UUID, Long> memberCountMap = allMembers.stream()
@@ -129,7 +129,18 @@ public class AdminService {
             dto.setPhone(b.getPhone());
             dto.setActive(b.isActive());
             dto.setOnboardingCompleted(b.isOnboardingCompleted());
-            dto.setPlanName(businessPlanMap.getOrDefault(b.getId(), "Free Plan"));
+
+            Subscription sub = businessSubMap.get(b.getId());
+            if (sub != null && sub.getPlan() != null) {
+                dto.setPlanName(sub.getPlan().getName());
+                dto.setTrialDaysRemaining(sub.getDaysRemaining());
+                dto.setSubscriptionStatus(sub.getStatus());
+            } else {
+                dto.setPlanName("Free Plan");
+                dto.setTrialDaysRemaining(0);
+                dto.setSubscriptionStatus("INACTIVE");
+            }
+
             dto.setMemberCount(memberCountMap.getOrDefault(b.getId(), 1L));
             dto.setCreatedAt(b.getCreatedAt());
             dtos.add(dto);

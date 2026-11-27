@@ -31,26 +31,6 @@ import { SubscriptionService, SubscriptionDetails, SubscriptionPlan, CheckoutOrd
         </div>
       </div>
 
-      <!-- TRIAL SPECIFIC NOTICE BANNER -->
-      <div *ngIf="subscription()?.isTrial" class="trial-page-banner" [class.expired]="subscription()?.isTrialExpired" [class.warning]="!subscription()?.isTrialExpired && (subscription()?.daysRemaining ?? 0) <= 3">
-        <div class="trial-banner-left">
-          <span class="trial-badge-icon" *ngIf="subscription()?.isTrialExpired">⚠️</span>
-          <span class="trial-badge-icon" *ngIf="!subscription()?.isTrialExpired && (subscription()?.daysRemaining ?? 0) <= 3">⏳</span>
-          <span class="trial-badge-icon" *ngIf="!subscription()?.isTrialExpired && (subscription()?.daysRemaining ?? 0) > 3">✨</span>
-          <div class="trial-banner-copy">
-            <span *ngIf="subscription()?.isTrialExpired" class="trial-msg">
-              <strong>Your free trial has ended.</strong> Please upgrade your plan to continue using premium features.
-            </span>
-            <span *ngIf="!subscription()?.isTrialExpired && (subscription()?.daysRemaining ?? 0) <= 3" class="trial-msg">
-              <strong>Free Trial Ending Soon:</strong> Only {{ subscription()?.daysRemaining }} {{ subscription()?.daysRemaining === 1 ? 'day' : 'days' }} remaining. Upgrade your plan before the trial ends.
-            </span>
-            <span *ngIf="!subscription()?.isTrialExpired && (subscription()?.daysRemaining ?? 0) > 3" class="trial-msg">
-              <strong>Free Trial Active:</strong> You have {{ subscription()?.daysRemaining }} days remaining in your 14-day trial.
-            </span>
-          </div>
-        </div>
-        <button type="button" class="btn-trial-upgrade" (click)="scrollToPlans()">Upgrade Plan</button>
-      </div>
 
       <!-- 2. Integrated 4-Column Stat Cards Row (Trial Account Version) -->
       <div class="kpi-grid" *ngIf="subscription()?.isTrial">
@@ -264,7 +244,7 @@ import { SubscriptionService, SubscriptionDetails, SubscriptionPlan, CheckoutOrd
             <div class="mini-progress"><div class="mini-bar" [style.width.%]="calcPercent(subscription()?.faqCount, subscription()?.faqLimit)"></div></div>
           </div>
           <div class="trial-limit-item">
-            <span class="tli-label">AI Assistant (Today)</span>
+            <span class="tli-label">AI Assistant (Trial Preview)</span>
             <span class="tli-value"><strong>{{ subscription()?.aiTodayChats ?? 0 }}</strong> / {{ subscription()?.aiTodayLimit ?? 10 }}</span>
             <div class="mini-progress"><div class="mini-bar" [style.width.%]="calcPercent(subscription()?.aiTodayChats, subscription()?.aiTodayLimit)"></div></div>
           </div>
@@ -321,15 +301,16 @@ import { SubscriptionService, SubscriptionDetails, SubscriptionPlan, CheckoutOrd
               </li>
               <!-- AI Assistant feature indicator -->
               <li *ngIf="p.code === 'STARTER'">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ef4444" stroke-width="2.5">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-                <span style="color: #ef4444; font-weight: 600;">AI Assistant Not Included</span>
-              </li>
-              <li *ngIf="p.code !== 'STARTER'">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>AI Assistant Side Chat Included</span>
+                <span><strong>AI Assistant Included</strong> (30 chats / day)</span>
+              </li>
+              <li *ngIf="p.code === 'GROWTH'">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>AI Assistant Side Chat Included</strong> (100 chats / day)</span>
+              </li>
+              <li *ngIf="p.code === 'PRO'">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Unlimited AI Assistant Side Chat</strong> (24/7 Priority)</span>
               </li>
               <li>
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>

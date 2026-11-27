@@ -6,6 +6,7 @@ import { filter, map, startWith } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 import { AssistantService } from '../../core/services/assistant.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { WorkspaceModulesService } from '../../core/services/workspace-modules.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -74,7 +75,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
           <span class="nav-badge" *ngIf="!isCollapsed">Live</span>
         </a>
 
-        <a routerLink="/appointments" routerLinkActive="active" class="nav-item">
+        <a routerLink="/appointments" routerLinkActive="active" class="nav-item" *ngIf="modulesService.isAppointmentsEnabled()">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
             <line x1="16" x2="16" y1="2" y2="6"></line>
@@ -84,7 +85,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
           <span class="nav-label" *ngIf="!isCollapsed">Appointments</span>
         </a>
 
-        <a routerLink="/customers" routerLinkActive="active" class="nav-item">
+        <a routerLink="/customers" routerLinkActive="active" class="nav-item" *ngIf="modulesService.isCustomersEnabled()">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
@@ -116,14 +117,14 @@ import { SubscriptionService } from '../../core/services/subscription.service';
 
         <div class="nav-section-title" *ngIf="!isCollapsed && (authService.canManageSettings() || authService.canManageBilling())">INTEGRATIONS & CONFIG</div>
 
-        <a routerLink="/whatsapp" routerLinkActive="active" class="nav-item" *ngIf="authService.canManageIntegrations()">
+        <a routerLink="/whatsapp" routerLinkActive="active" class="nav-item" *ngIf="authService.canManageIntegrations() && modulesService.isWhatsAppEnabled()">
           <svg class="nav-icon wa-color" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
           </svg>
           <span class="nav-label" *ngIf="!isCollapsed">WhatsApp API</span>
         </a>
 
-        <a routerLink="/telegram" routerLinkActive="active" class="nav-item" *ngIf="authService.canManageIntegrations()">
+        <a routerLink="/telegram" routerLinkActive="active" class="nav-item" *ngIf="authService.canManageIntegrations() && modulesService.isTelegramEnabled()">
           <svg class="nav-icon tg-color" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21.5 2L2 11.5l7 3.5 3.5 7 9-20z"></path>
           </svg>
@@ -201,11 +202,14 @@ import { SubscriptionService } from '../../core/services/subscription.service';
     .sidebar {
       width: 220px;
       height: 100vh;
-      background: #0b1329;
+      background:
+        radial-gradient(120% 60% at 0% 0%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
+        radial-gradient(90% 50% at 100% 100%, rgba(13, 148, 136, 0.12) 0%, transparent 50%),
+        linear-gradient(180deg, #07111f 0%, #0a1628 55%, #071018 100%);
       color: #f8fafc;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
       transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
       flex-shrink: 0;
       position: sticky;
@@ -230,15 +234,15 @@ import { SubscriptionService } from '../../core/services/subscription.service';
     }
 
     .logo-icon {
-      width: 30px;
-      height: 30px;
-      background: linear-gradient(135deg, #2563eb, #3b82f6);
-      border-radius: 8px;
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(145deg, #3b82f6 0%, #1d4ed8 100%);
+      border-radius: 9px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
       flex-shrink: 0;
     }
 
@@ -254,31 +258,34 @@ import { SubscriptionService } from '../../core/services/subscription.service';
     }
 
     .brand-name {
-      font-size: 1rem;
-      font-weight: 800;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
       letter-spacing: -0.03em;
       color: #ffffff;
     }
 
     .brand-tag {
+      font-family: var(--font-display);
       font-size: 0.6rem;
       font-weight: 800;
-      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      background: linear-gradient(135deg, #0d9488, #14b8a6);
       color: #ffffff;
-      padding: 0.1rem 0.35rem;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      letter-spacing: 0.05em;
     }
 
     .tenant-badge-box {
-      margin: 0.4rem 0.65rem 0.15rem;
-      padding: 0.4rem 0.6rem;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
+      margin: 0.45rem 0.65rem 0.2rem;
+      padding: 0.45rem 0.65rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      backdrop-filter: blur(6px);
     }
 
     .tenant-avatar {
@@ -353,12 +360,11 @@ import { SubscriptionService } from '../../core/services/subscription.service';
       color: #f8fafc;
     }
 
-    /* Active Glowing Blue Pill (Signature from Reference 4 & 5) */
     .nav-item.active {
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.95), rgba(29, 78, 216, 0.92));
       color: #ffffff;
       font-weight: 600;
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.4);
+      box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.15);
     }
 
     .nav-icon {
@@ -519,6 +525,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
 export class SidebarComponent {
   authService = inject(AuthService);
   assistant = inject(AssistantService);
+  modulesService = inject(WorkspaceModulesService);
   private subscriptionService = inject(SubscriptionService);
   private router = inject(Router);
   subscription = this.subscriptionService.currentSubscription;

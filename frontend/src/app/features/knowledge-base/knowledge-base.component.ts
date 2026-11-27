@@ -33,7 +33,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
             </svg>
             <span>Add FAQ Article</span>
           </button>
-          <button type="button" class="btn-hero-secondary" (click)="openTestDrawer()">
+          <button type="button" class="btn-hero-secondary" (click)="openTestDrawer()" *ngIf="false">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
@@ -98,7 +98,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
               </svg>
             </div>
           </div>
-          <div class="kpi-number">{{ categories.length || 5 }}</div>
+          <div class="kpi-number">{{ categories.length }}</div>
           <div class="kpi-subtext">Covering clinic services & pricing</div>
         </div>
 
@@ -122,23 +122,6 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
       <!-- 3. Categories Navigation & Search Bar (Reference 4 Style) -->
       <div class="toolbar-card">
         <div class="category-tabs">
-          <button
-            type="button"
-            class="tab-btn"
-            [class.active]="selectedCategoryId === null"
-            (click)="selectCategory(null)"
-          >
-            All Categories ({{ displayTotalArticles }})
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            *ngFor="let cat of categories"
-            [class.active]="selectedCategoryId === cat.id"
-            (click)="selectCategory(cat.id)"
-          >
-            {{ cat.name }}
-          </button>
           <button type="button" class="tab-btn add-cat-btn" (click)="openAddCategoryModal()">
             + Add Category
           </button>
@@ -276,24 +259,74 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
         </div>
       </div>
 
-      <!-- Add Category Modal -->
+      <!-- Add / Manage Category Modal -->
       <div class="modal-backdrop" *ngIf="showCategoryModal">
-        <div class="modal-card small">
+        <div class="modal-card small" style="max-width: 460px;">
           <div class="modal-header">
-            <h3>Create FAQ Category</h3>
+            <h3>Manage & Add Categories</h3>
             <button class="close-btn" (click)="showCategoryModal = false">&times;</button>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Category Name*</label>
-            <input type="text" class="form-input" [(ngModel)]="newCategoryName" placeholder="e.g. Pricing & Insurance" />
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label class="form-label">New Category Name*</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <input
+                type="text"
+                class="form-input"
+                [(ngModel)]="newCategoryName"
+                (keyup.enter)="saveCategory()"
+                placeholder="e.g. Pricing & Insurance"
+                style="flex: 1;"
+              />
+              <button
+                type="button"
+                class="btn btn-primary"
+                (click)="saveCategory()"
+                [disabled]="!newCategoryName.trim()"
+                style="white-space: nowrap; padding: 0.55rem 0.95rem;"
+              >
+                Create
+              </button>
+            </div>
           </div>
 
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" (click)="showCategoryModal = false">Cancel</button>
-            <button type="button" class="btn btn-primary" (click)="saveCategory()" [disabled]="!newCategoryName.trim()">
-              Create Category
-            </button>
+          <div class="categories-list-section" style="margin-top: 1.25rem; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
+            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
+              <span>Existing Categories</span>
+              <span style="font-size: 0.75rem; color: #64748b; font-weight: normal;">{{ categories.length }} total</span>
+            </label>
+
+            <div *ngIf="categories.length > 0" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem;">
+              <div
+                *ngFor="let cat of categories"
+                style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;"
+              >
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                  <span style="width: 7px; height: 7px; border-radius: 50%; background: #3b82f6;"></span>
+                  <span style="font-size: 0.825rem; font-weight: 600; color: #1e293b;">{{ cat.name }}</span>
+                </div>
+                <button
+                  type="button"
+                  (click)="deleteCategory(cat)"
+                  title="Delete category"
+                  style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.28rem 0.55rem; font-size: 0.75rem; font-weight: 600; color: #ef4444; background: #fee2e2; border: 1px solid #fecaca; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;"
+                >
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+
+            <div *ngIf="categories.length === 0" style="padding: 1.25rem; text-align: center; color: #94a3b8; font-size: 0.8rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
+              No categories created yet.
+            </div>
+          </div>
+
+          <div class="modal-footer" style="margin-top: 1.25rem;">
+            <button type="button" class="btn btn-secondary" (click)="showCategoryModal = false">Close</button>
           </div>
         </div>
       </div>
@@ -1190,7 +1223,7 @@ export class KnowledgeBaseComponent implements OnInit {
     if (!this.newCategoryName.trim()) return;
     this.kbService.createCategory(this.newCategoryName.trim()).subscribe({
       next: () => {
-        this.showCategoryModal = false;
+        this.newCategoryName = '';
         this.loadCategories();
       },
       error: () => {
@@ -1199,7 +1232,32 @@ export class KnowledgeBaseComponent implements OnInit {
           name: this.newCategoryName.trim(),
           displayOrder: this.categories.length + 1
         });
-        this.showCategoryModal = false;
+        this.newCategoryName = '';
+      }
+    });
+  }
+
+  async deleteCategory(category: KnowledgeCategory): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Delete Category',
+      message: `Are you sure you want to delete the category "${category.name}"? Articles in this category will not be deleted, but will become uncategorized.`,
+      confirmText: 'Delete Category',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+    if (!confirmed) return;
+
+    this.kbService.deleteCategory(category.id).subscribe({
+      next: () => {
+        if (this.selectedCategoryId === category.id) {
+          this.selectedCategoryId = null;
+        }
+        this.loadCategories();
+        this.loadArticles();
+      },
+      error: (err) => {
+        const msg = err?.error?.message || 'Failed to delete category';
+        this.confirmDialog.alert(msg, 'Error', 'danger');
       }
     });
   }

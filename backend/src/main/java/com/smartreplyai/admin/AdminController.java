@@ -74,6 +74,18 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok("Business status updated successfully", updated));
     }
 
+    @PatchMapping("/businesses/{id}/trial")
+    public ResponseEntity<ApiResponse<com.smartreplyai.subscription.dto.SubscriptionDetailsDto>> updateBusinessTrial(
+            @PathVariable UUID id,
+            @RequestBody Map<String, Integer> body) {
+        if (!body.containsKey("trialDays")) {
+            throw new BadRequestException("Field 'trialDays' is required");
+        }
+        int days = body.get("trialDays");
+        com.smartreplyai.subscription.dto.SubscriptionDetailsDto details = subscriptionService.updateBusinessTrialDays(id, days);
+        return ResponseEntity.ok(ApiResponse.ok("Trial duration updated successfully", details));
+    }
+
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<List<AdminUserDto>>> getAllUsers() {
         List<AdminUserDto> users = adminService.getAllUsers();

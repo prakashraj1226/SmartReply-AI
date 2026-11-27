@@ -1,10 +1,11 @@
-import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InboxService, ConversationDto, MessageDto } from '../../core/services/inbox.service';
 import { CustomerService, Customer } from '../../core/services/customer.service';
 import { AuthService } from '../../core/services/auth.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
+import { WorkspaceModulesService } from '../../core/services/workspace-modules.service';
 
 @Component({
   selector: 'app-inbox',
@@ -31,16 +32,31 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                   <span>LIVE</span>
                 </span>
               </div>
-              <p class="topbar-subtitle">WhatsApp & Telegram messages with AI auto-reply</p>
+              <p class="topbar-subtitle">{{ getInboxSubtitle() }}</p>
             </div>
           </div>
         </div>
 
         <div class="topbar-center">
-          <div class="channel-switcher">
-            <button type="button" [class.active]="selectedChannel() === 'ALL'" (click)="setChannelFilter('ALL')">All</button>
-            <button type="button" [class.active]="selectedChannel() === 'WHATSAPP'" (click)="setChannelFilter('WHATSAPP')">WhatsApp</button>
-            <button type="button" [class.active]="selectedChannel() === 'TELEGRAM'" (click)="setChannelFilter('TELEGRAM')">Telegram</button>
+          <div class="channel-switcher" *ngIf="modulesService.isWhatsAppEnabled() || modulesService.isTelegramEnabled()">
+            <button
+              type="button"
+              *ngIf="modulesService.isWhatsAppEnabled() && modulesService.isTelegramEnabled()"
+              [class.active]="selectedChannel() === 'ALL'"
+              (click)="setChannelFilter('ALL')"
+            >All</button>
+            <button
+              type="button"
+              *ngIf="modulesService.isWhatsAppEnabled()"
+              [class.active]="selectedChannel() === 'WHATSAPP'"
+              (click)="setChannelFilter('WHATSAPP')"
+            >WhatsApp</button>
+            <button
+              type="button"
+              *ngIf="modulesService.isTelegramEnabled()"
+              [class.active]="selectedChannel() === 'TELEGRAM'"
+              (click)="setChannelFilter('TELEGRAM')"
+            >Telegram</button>
           </div>
           <div class="metric-pill">
             <span class="metric-dot blue"></span>
@@ -50,7 +66,12 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
         </div>
 
         <div class="topbar-right">
-          <button type="button" class="btn-topbar-action simulate" (click)="openSimulateModal()">
+          <button
+            type="button"
+            class="btn-topbar-action simulate"
+            *ngIf="modulesService.isWhatsAppEnabled()"
+            (click)="openSimulateModal()"
+          >
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
@@ -99,13 +120,11 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
 
             <div *ngIf="!isLoadingList() && filteredConversations().length === 0" class="empty-chats">
               <div class="empty-chats-icon">💬</div>
-              <p class="empty-chats-title">No chats found</p>
+              <p class="empty-chats-title">
+                {{ !modulesService.isWhatsAppEnabled() && !modulesService.isTelegramEnabled() ? 'No channels enabled' : 'No chats found' }}
+              </p>
               <p class="empty-chats-sub">
-                {{ selectedChannel() === 'TELEGRAM'
-                  ? 'Telegram messages will appear here in real time.'
-                  : selectedChannel() === 'WHATSAPP'
-                    ? 'WhatsApp messages will appear here in real time.'
-                    : 'WhatsApp & Telegram messages will appear here in real time.' }}
+                {{ getEmptyStateMessage() }}
               </p>
             </div>
 
@@ -370,10 +389,10 @@ import { WhatsAppService } from '../../core/services/whatsapp.service';
                   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
                 </svg>
               </div>
-              <h2 class="wa-web-title">SmartReply WhatsApp Live Inbox</h2>
-              <p class="wa-web-desc">Send and receive patient messages with AI Autopilot without keeping your phone online.<br/>Real-time Meta Cloud API webhook integration with intelligent FAQs grounding.</p>
-              <button class="btn-wa-simulate" (click)="openSimulateModal()">⚡ Simulate Customer Inbound</button>
-              <div class="wa-web-security">
+              <h2 class="wa-web-title">{{ getNoSelectionTitle() }}</h2>
+              <p class="wa-web-desc">{{ getNoSelectionDescription() }}</p>
+              <button *ngIf="modulesService.isWhatsAppEnabled()" class="btn-wa-simulate" (click)="openSimulateModal()">⚡ Simulate Customer Inbound</button>
+              <div class="wa-web-security" *ngIf="modulesService.isWhatsAppEnabled()">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -2109,6 +2128,8 @@ export class InboxComponent implements OnInit, OnDestroy {
   suggestedReplies = signal<string[]>([]);
   customerList = signal<Customer[]>([]);
 
+  modulesService = inject(WorkspaceModulesService);
+
   selectedStatus = signal<string>('ALL');
   selectedChannel = signal<'ALL' | 'WHATSAPP' | 'TELEGRAM'>('WHATSAPP');
   searchQuery = '';
@@ -2116,7 +2137,23 @@ export class InboxComponent implements OnInit, OnDestroy {
 
   filteredConversations = computed(() => {
     const channel = this.selectedChannel();
-    const list = this.conversations();
+    let list = this.conversations();
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+
+    // If neither channel is enabled, no conversations should appear
+    if (!wa && !tg) {
+      return [];
+    }
+
+    // Filter out conversations for disabled channels
+    if (!wa) {
+      list = list.filter(c => this.conversationChannel(c) !== 'WHATSAPP');
+    }
+    if (!tg) {
+      list = list.filter(c => this.conversationChannel(c) !== 'TELEGRAM');
+    }
+
     if (channel === 'ALL') return list;
     return list.filter(c => this.conversationChannel(c) === channel);
   });
@@ -2142,18 +2179,109 @@ export class InboxComponent implements OnInit, OnDestroy {
   private livePollTimer: ReturnType<typeof setInterval> | null = null;
   private isLiveRefreshing = false;
 
+  getInboxSubtitle(): string {
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+    if (wa && tg) {
+      return 'WhatsApp & Telegram messages with AI auto-reply';
+    }
+    if (wa) {
+      return 'WhatsApp messages with AI auto-reply';
+    }
+    if (tg) {
+      return 'Telegram messages with AI auto-reply';
+    }
+    return 'No messaging channels enabled for this workspace';
+  }
+
+  getEmptyStateMessage(): string {
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+    if (!wa && !tg) {
+      return 'Neither WhatsApp nor Telegram is enabled for this workspace. Please contact Super Admin to activate messaging channels.';
+    }
+    if (this.selectedChannel() === 'TELEGRAM') {
+      return 'Telegram messages will appear here in real time.';
+    }
+    if (this.selectedChannel() === 'WHATSAPP') {
+      return 'WhatsApp messages will appear here in real time.';
+    }
+    return 'WhatsApp & Telegram messages will appear here in real time.';
+  }
+
+  getNoSelectionTitle(): string {
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+    if (!wa && !tg) {
+      return 'Messaging Channels Not Active';
+    }
+    if (tg && !wa) {
+      return 'SmartReply Telegram Live Inbox';
+    }
+    return 'SmartReply WhatsApp Live Inbox';
+  }
+
+  getNoSelectionDescription(): string {
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+    if (!wa && !tg) {
+      return 'No inbound messaging channels (WhatsApp or Telegram) are currently enabled for this tenant workspace. Ask Super Admin to activate them.';
+    }
+    if (tg && !wa) {
+      return 'Send and receive patient messages via Telegram Bot with AI Autopilot in real time.';
+    }
+    return 'Send and receive patient messages with AI Autopilot without keeping your phone online. Real-time Meta Cloud API webhook integration with intelligent FAQs grounding.';
+  }
+
   constructor(
     private inboxService: InboxService,
     private customerService: CustomerService,
     private authService: AuthService,
     private whatsAppService: WhatsAppService
-  ) {}
+  ) {
+    effect(() => {
+      const wa = this.modulesService.isWhatsAppEnabled();
+      const tg = this.modulesService.isTelegramEnabled();
+      const curr = this.selectedChannel();
+
+      if (!wa && !tg) {
+        // neither enabled
+      } else if (!wa && curr === 'WHATSAPP') {
+        this.selectedChannel.set('TELEGRAM');
+      } else if (!tg && curr === 'TELEGRAM') {
+        this.selectedChannel.set('WHATSAPP');
+      }
+
+      // If selected conversation belongs to a disabled channel, clear it
+      const selected = this.selectedConversation();
+      if (selected) {
+        const isTg = this.isTelegramConversation(selected);
+        if (isTg && !tg) {
+          this.selectedConversation.set(null);
+          this.messages.set([]);
+        } else if (!isTg && !wa) {
+          this.selectedConversation.set(null);
+          this.messages.set([]);
+        }
+      }
+    }, { allowSignalWrites: true });
+  }
 
   private isUuid(value: string): boolean {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || '');
   }
 
   ngOnInit(): void {
+    const wa = this.modulesService.isWhatsAppEnabled();
+    const tg = this.modulesService.isTelegramEnabled();
+    if (wa && tg) {
+      this.selectedChannel.set('ALL');
+    } else if (wa && !tg) {
+      this.selectedChannel.set('WHATSAPP');
+    } else if (!wa && tg) {
+      this.selectedChannel.set('TELEGRAM');
+    }
+
     this.loadConversations();
     this.loadCustomers();
     this.startLivePolling();

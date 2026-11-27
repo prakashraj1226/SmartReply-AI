@@ -1,8 +1,9 @@
-import { Component, OnInit, OnDestroy, signal, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, ViewChild, ElementRef, AfterViewInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReportsService, ReportsSummary } from '../../core/services/reports.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { WorkspaceModulesService } from '../../core/services/workspace-modules.service';
 import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
@@ -34,7 +35,12 @@ interface IntentBreakdownRow {
           </div>
           <h1 class="hero-title">Performance & ROI Reports</h1>
           <p class="hero-subtitle">
-            Real-time business audit on WhatsApp message volume, AI resolution rates, and converted appointments.
+            <span *ngIf="modulesService.isAppointmentsEnabled()">
+              Real-time business audit on WhatsApp message volume, AI resolution rates, and converted appointments.
+            </span>
+            <span *ngIf="!modulesService.isAppointmentsEnabled()">
+              Real-time business audit on WhatsApp message volume, AI resolution rates, and autonomous bot replies.
+            </span>
           </p>
         </div>
         <div class="hero-actions">
@@ -100,7 +106,8 @@ interface IntentBreakdownRow {
           <div class="kpi-subtext">Average reply time</div>
         </div>
 
-        <div class="kpi-card">
+        <!-- Card 4 (When Appointments Enabled) -->
+        <div class="kpi-card" *ngIf="modulesService.isAppointmentsEnabled()">
           <div class="kpi-card-top">
             <div class="kpi-label-box">
               <span class="status-indicator purple"></span>
@@ -115,6 +122,27 @@ interface IntentBreakdownRow {
           </div>
           <div class="kpi-number">{{ (summary()?.totalAppointments || 0) | number }}</div>
           <div class="kpi-subtext">Booked for this business</div>
+        </div>
+
+        <!-- Card 4 (When Appointments Disabled: Auto Bot Only) -->
+        <div class="kpi-card" *ngIf="!modulesService.isAppointmentsEnabled()">
+          <div class="kpi-card-top">
+            <div class="kpi-label-box">
+              <span class="status-indicator purple"></span>
+              <span class="kpi-label">AUTO BOT RESOLVED</span>
+            </div>
+            <div class="kpi-icon-box purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                <circle cx="12" cy="5" r="2"></circle>
+                <path d="M12 7v4"></path>
+                <line x1="8" y1="16" x2="8.01" y2="16"></line>
+                <line x1="16" y1="16" x2="16.01" y2="16"></line>
+              </svg>
+            </div>
+          </div>
+          <div class="kpi-number">{{ aiHandled() | number }}</div>
+          <div class="kpi-subtext">Handled autonomously by Auto Bot</div>
         </div>
       </div>
 
@@ -229,7 +257,8 @@ interface IntentBreakdownRow {
                 <th>AI RESOLVED</th>
                 <th>ESCALATED</th>
                 <th>AVG RESPONSE TIME</th>
-                <th>APPOINTMENTS BOOKED</th>
+                <th *ngIf="modulesService.isAppointmentsEnabled()">APPOINTMENTS BOOKED</th>
+                <th *ngIf="!modulesService.isAppointmentsEnabled()">AUTO BOT RESOLVED</th>
                 <th class="text-right">EST. VALUE SAVED</th>
               </tr>
             </thead>
@@ -250,7 +279,8 @@ interface IntentBreakdownRow {
                   <span *ngIf="row.escalated === 0">—</span>
                 </td>
                 <td>{{ row.avgTime }}</td>
-                <td>{{ row.appointments }}</td>
+                <td *ngIf="modulesService.isAppointmentsEnabled()">{{ row.appointments }}</td>
+                <td *ngIf="!modulesService.isAppointmentsEnabled()">{{ row.aiHandled }}</td>
                 <td class="text-right">
                   <strong class="val-saved">{{ row.valueSaved }}</strong>
                 </td>
@@ -608,6 +638,8 @@ export class ReportsComponent implements OnInit, AfterViewInit, OnDestroy {
   private donutChart: Chart | null = null;
 
   breakdownRows: IntentBreakdownRow[] = [];
+
+  modulesService = inject(WorkspaceModulesService);
 
   constructor(
     private reportsService: ReportsService,

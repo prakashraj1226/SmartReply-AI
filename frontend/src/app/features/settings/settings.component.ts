@@ -5,6 +5,7 @@ import { SettingsService, BusinessProfile, AiConfig, TeamMember, InviteMemberReq
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { WorkspaceModulesService, WorkspaceModules } from '../../core/services/workspace-modules.service';
 
 @Component({
   selector: 'app-settings',

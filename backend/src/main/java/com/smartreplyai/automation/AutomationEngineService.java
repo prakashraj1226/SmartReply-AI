@@ -99,6 +99,26 @@ public class AutomationEngineService {
         ruleRepository.delete(rule);
     }
 
+    @Transactional
+    public AutomationExecutionDto testRule(UUID businessId, UUID id) {
+        AutomationRule rule = ruleRepository.findByBusinessIdAndId(businessId, id)
+                .orElseThrow(() -> new ResourceNotFoundException("Automation rule not found"));
+
+        Business business = businessRepository.findById(businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("Business not found"));
+
+        try {
+            executeRuleActions(business, rule, Map.of("testRun", true));
+            AutomationExecution execution = new AutomationExecution(business, rule, rule.getTriggerEvent(), "SUCCESS", "Manual Test Run (OK)");
+            execution = executionRepository.save(execution);
+            return AutomationExecutionDto.fromEntity(execution);
+        } catch (Exception e) {
+            AutomationExecution execution = new AutomationExecution(business, rule, rule.getTriggerEvent(), "FAILED", e.getMessage());
+            execution = executionRepository.save(execution);
+            return AutomationExecutionDto.fromEntity(execution);
+        }
+    }
+
     @Transactional(readOnly = true)
     public Page<AutomationExecutionDto> getExecutions(UUID businessId, Pageable pageable) {
         return executionRepository.findByBusinessIdOrderByExecutedAtDesc(businessId, pageable)

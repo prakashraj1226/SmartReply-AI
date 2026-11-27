@@ -1,8 +1,9 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService, AdminOverview, AdminBusiness, AdminUser, AuditLogItem, PendingPayment, normalizeAdminBusiness } from '../../core/services/admin.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { WorkspaceModulesService, WorkspaceModules, DEFAULT_MODULES } from '../../core/services/workspace-modules.service';
 
 @Component({
   selector: 'app-admin',
@@ -209,46 +210,120 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
           <table class="data-table">
             <thead>
               <tr>
-                <th>Business Name</th>
-                <th>Category</th>
-                <th>Contact Email / Phone</th>
+                <th>Business Tenant</th>
+                <th>Contact</th>
                 <th>Plan Tier</th>
-                <th>Agents</th>
-                <th>Registered Date</th>
+                <th>Free Trial</th>
+                <th>Feature Modules</th>
                 <th>Status</th>
-                <th class="text-right">Action</th>
+                <th class="text-right">Account Action</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let biz of filteredBusinesses()">
+                <!-- COLUMN 1: BUSINESS TENANT -->
                 <td>
-                  <div class="biz-name-cell">
-                    <strong>{{ biz.name }}</strong>
-                    <span class="biz-slug">/{{ biz.slug }}</span>
+                  <div class="biz-tenant-cell">
+                    <div class="tenant-avatar" [style.background]="getAvatarGradient(biz.name)">
+                      {{ (biz.name || 'B').charAt(0).toUpperCase() }}
+                    </div>
+                    <div class="biz-info-col">
+                      <div class="biz-title-line">
+                        <strong class="biz-title">{{ biz.name }}</strong>
+                        <span class="tag-pill-sm">{{ biz.category || 'General' }}</span>
+                      </div>
+                      <div class="biz-sub-meta">
+                        <span class="biz-slug">/{{ biz.slug }}</span>
+                        <span class="meta-dot">•</span>
+                        <span class="meta-item">{{ biz.memberCount }} agent(s)</span>
+                        <span class="meta-dot">•</span>
+                        <span class="meta-item">{{ (biz.createdAt | date:'mediumDate') || '—' }}</span>
+                      </div>
+                    </div>
                   </div>
                 </td>
-                <td><span class="tag-pill">{{ biz.category || 'General' }}</span></td>
+
+                <!-- COLUMN 2: CONTACT -->
                 <td>
                   <div class="contact-info">
-                    <span>{{ biz.email || '—' }}</span>
+                    <span class="contact-email">{{ biz.email || '—' }}</span>
                     <span class="phone-sub" *ngIf="biz.phone">{{ biz.phone }}</span>
                   </div>
                 </td>
-                <td><span class="plan-pill">{{ biz.planName }}</span></td>
-                <td>{{ biz.memberCount }} agent(s)</td>
-                <td>{{ biz.createdAt | date:'mediumDate' }}</td>
+
+                <!-- COLUMN 3: PLAN TIER -->
                 <td>
-                  <span class="status-pill-green" *ngIf="biz.isActive">● Active</span>
-                  <span class="status-pill-suspended" *ngIf="!biz.isActive">● Suspended</span>
+                  <span class="plan-pill"
+                        [class.plan-free]="biz.planName ? (biz.planName.toLowerCase().includes('free') || biz.planName.toLowerCase().includes('trial')) : false"
+                        [class.plan-starter]="biz.planName ? biz.planName.toLowerCase().includes('starter') : false">
+                    {{ biz.planName }}
+                  </span>
                 </td>
+
+                <!-- COLUMN 4: FREE TRIAL (DEDICATED SEPARATE COLUMN) -->
+                <td>
+                  <div class="trial-col-cell">
+                    <span class="trial-status-badge"
+                          [class.active]="biz.trialDaysRemaining && biz.trialDaysRemaining > 0"
+                          [class.expired]="!biz.trialDaysRemaining || biz.trialDaysRemaining <= 0">
+                      <span class="trial-dot"></span>
+                      <span *ngIf="biz.trialDaysRemaining && biz.trialDaysRemaining > 0">{{ biz.trialDaysRemaining }}d left</span>
+                      <span *ngIf="!biz.trialDaysRemaining || biz.trialDaysRemaining <= 0">Expired (0d)</span>
+                    </span>
+                    <button type="button" class="btn-trial-edit" (click)="openTrialModal(biz)" title="Set or extend free trial active days">
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                      </svg>
+                      <span>Set Days</span>
+                    </button>
+                  </div>
+                </td>
+
+                <!-- COLUMN 5: FEATURE MODULES (DEDICATED SEPARATE COLUMN) -->
+                <td>
+                  <div class="modules-col-cell">
+                    <div class="modules-chips-row">
+                      <span class="chip-mod" [class.on]="isModOn(biz.id, 'whatsapp')" title="WhatsApp Channel">WA</span>
+                      <span class="chip-mod" [class.on]="isModOn(biz.id, 'telegram')" title="Telegram Channel">TG</span>
+                      <span class="chip-mod" [class.on]="isModOn(biz.id, 'appointments')" title="Appointment Bookings">APT</span>
+                      <span class="chip-mod" [class.on]="isModOn(biz.id, 'customers')" title="CRM Customers">CRM</span>
+                    </div>
+                    <button type="button" class="btn-modules-manage" (click)="openModulesModal(biz)" title="Configure enabled modules for this tenant">
+                      <span>🧩 Configure</span>
+                    </button>
+                  </div>
+                </td>
+
+                <!-- COLUMN 6: STATUS -->
+                <td>
+                  <span class="status-pill-green" *ngIf="biz.isActive">
+                    <span class="status-dot-pulse"></span> Active
+                  </span>
+                  <span class="status-pill-suspended" *ngIf="!biz.isActive">
+                    ● Suspended
+                  </span>
+                </td>
+
+                <!-- COLUMN 7: ACCOUNT ACTION (DEDICATED SEPARATE COLUMN) -->
                 <td class="text-right">
-                  <button *ngIf="biz.isActive" class="btn-suspend" (click)="toggleBusinessStatus(biz, false)">
-                    Suspend
+                  <button *ngIf="biz.isActive" class="btn-suspend-action" (click)="toggleBusinessStatus(biz, false)">
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                    <span>Suspend</span>
                   </button>
-                  <button *ngIf="!biz.isActive" class="btn-activate" (click)="toggleBusinessStatus(biz, true)">
-                    Activate
+                  <button *ngIf="!biz.isActive" class="btn-activate-action" (click)="toggleBusinessStatus(biz, true)">
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>Activate</span>
                   </button>
                 </td>
+              </tr>
+              <tr *ngIf="filteredBusinesses().length === 0">
+                <td colspan="7" class="text-center py-4 text-muted">No business tenants found.</td>
               </tr>
             </tbody>
           </table>
@@ -360,9 +435,484 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
         </div>
       </div>
 
+      <!-- MANAGE MODULES MODAL (SUPER ADMIN ONLY) -->
+      <div *ngIf="selectedBizForModules() as biz" class="modal-backdrop" (click)="selectedBizForModules.set(null)">
+        <div class="modal-dialog" style="max-width: 520px;" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <div class="modal-title-box">
+              <div class="modal-icon-badge">🧩</div>
+              <div>
+                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">Tenant Feature Modules</h3>
+                <p style="margin: 0.2rem 0 0; font-size: 0.775rem; color: #64748b;">Configure active modules for <strong>{{ biz.name }}</strong></p>
+              </div>
+            </div>
+            <button class="close-btn" (click)="selectedBizForModules.set(null)">&times;</button>
+          </div>
+
+          <div class="modal-body" style="padding: 1.25rem 1.5rem;">
+            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 0.75rem 0.95rem; margin-bottom: 1rem; font-size: 0.75rem; color: #1e40af; line-height: 1.45;">
+              💡 <strong>Super Admin Control:</strong> Business owners cannot turn on modules themselves. When a clinic pays you for appointment booking or additional channels, toggle it ON here.
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+              
+              <!-- WhatsApp -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <div>
+                  <div style="font-size: 0.825rem; font-weight: 700; color: #0f172a;">Official WhatsApp Cloud API</div>
+                  <div style="font-size: 0.725rem; color: #64748b;">AI WhatsApp auto-replies on Meta number</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" [checked]="editingModules().whatsapp" (change)="toggleEditingModule('whatsapp', $event)" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <!-- Telegram -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <div>
+                  <div style="font-size: 0.825rem; font-weight: 700; color: #0f172a;">Telegram Bot Channel</div>
+                  <div style="font-size: 0.725rem; color: #64748b;">Free team testing & alternative channel</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" [checked]="editingModules().telegram" (change)="toggleEditingModule('telegram', $event)" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <!-- Appointments -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;">
+                <div>
+                  <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.15rem;">
+                    <span style="font-size: 0.825rem; font-weight: 700; color: #92400e;">Appointment Booking Engine</span>
+                    <span style="font-size: 0.6rem; font-weight: 800; background: #fef3c7; color: #b45309; padding: 0.1rem 0.35rem; border-radius: 4px;">ADD-ON REVENUE</span>
+                  </div>
+                  <div style="font-size: 0.725rem; color: #b45309;">Calendar scheduling, doctor/staff slots, and WhatsApp reminders</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" [checked]="editingModules().appointments" (change)="toggleEditingModule('appointments', $event)" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <!-- Customers -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <div>
+                  <div style="font-size: 0.825rem; font-weight: 700; color: #0f172a;">Customer Management (CRM)</div>
+                  <div style="font-size: 0.725rem; color: #64748b;">Customer directory, history, and profiles</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" [checked]="editingModules().customers" (change)="toggleEditingModule('customers', $event)" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.85rem 1.25rem; border-top: 1px solid #e2e8f0;">
+            <button type="button" class="btn-cancel" (click)="selectedBizForModules.set(null)" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; border: 1px solid #cbd5e1; background: #ffffff; border-radius: 6px; cursor: pointer;">Cancel</button>
+            <button type="button" class="btn-hero-primary" (click)="saveBusinessModules()" style="padding: 0.45rem 1rem; font-size: 0.8rem; border-radius: 6px; cursor: pointer;">Save Modules</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MANAGE FREE TRIAL MODAL (SUPER ADMIN ONLY) -->
+      <div *ngIf="selectedBizForTrial() as biz" class="modal-backdrop" (click)="selectedBizForTrial.set(null)">
+        <div class="modal-dialog" style="max-width: 480px;" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <div class="modal-title-box">
+              <div class="modal-icon-badge">⏳</div>
+              <div>
+                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">Manage Free Trial Duration</h3>
+                <p style="margin: 0.2rem 0 0; font-size: 0.775rem; color: #64748b;">Set or extend trial active days for <strong>{{ biz.name }}</strong></p>
+              </div>
+            </div>
+            <button class="close-btn" (click)="selectedBizForTrial.set(null)">&times;</button>
+          </div>
+
+          <div class="modal-body" style="padding: 1.25rem 1.5rem;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 0.725rem; color: #64748b; font-weight: 600;">Current Plan & Remaining</div>
+                <div style="font-size: 0.9rem; font-weight: 700; color: #0f172a;">{{ biz.planName }}</div>
+              </div>
+              <span style="font-size: 0.85rem; font-weight: 800; background: #e0f2fe; color: #0369a1; padding: 0.3rem 0.65rem; border-radius: 6px;">
+                {{ biz.trialDaysRemaining || 0 }} Days Remaining
+              </span>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+              <label style="display: block; font-size: 0.825rem; font-weight: 700; color: #0f172a; margin-bottom: 0.4rem;">
+                Set Active Days from Today:
+              </label>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <input
+                  type="number"
+                  min="0"
+                  max="365"
+                  class="form-control"
+                  style="font-size: 1.1rem; font-weight: 700; padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; width: 110px;"
+                  [ngModel]="trialDaysInput()"
+                  (ngModelChange)="trialDaysInput.set($event)"
+                />
+                <span style="font-size: 0.875rem; color: #64748b; font-weight: 600;">Days</span>
+              </div>
+              <p style="margin: 0.35rem 0 0; font-size: 0.725rem; color: #94a3b8;">
+                Setting to 0 days will immediately mark this business's free trial as expired.
+              </p>
+            </div>
+
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 0.5rem;">Quick Presets:</div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                <button type="button" class="btn-preset" (click)="setTrialPreset(7)">7 Days</button>
+                <button type="button" class="btn-preset" (click)="setTrialPreset(14)">14 Days (Std)</button>
+                <button type="button" class="btn-preset" (click)="setTrialPreset(30)">30 Days (1 Mo)</button>
+                <button type="button" class="btn-preset" (click)="setTrialPreset(60)">60 Days</button>
+                <button type="button" class="btn-preset btn-preset-add" (click)="addTrialDays(7)">+7 Days</button>
+                <button type="button" class="btn-preset btn-preset-add" (click)="addTrialDays(14)">+14 Days</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.85rem 1.25rem; border-top: 1px solid #e2e8f0;">
+            <button type="button" class="btn-cancel" (click)="selectedBizForTrial.set(null)" [disabled]="isUpdatingTrial()" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; border: 1px solid #cbd5e1; background: #ffffff; border-radius: 6px; cursor: pointer;">Cancel</button>
+            <button type="button" class="btn-hero-primary" (click)="saveBusinessTrial()" [disabled]="isUpdatingTrial()" style="padding: 0.45rem 1rem; font-size: 0.8rem; border-radius: 6px; cursor: pointer;">
+              {{ isUpdatingTrial() ? 'Saving...' : 'Save Trial Duration' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
   `,
   styles: [`
+    /* Table Column Enhancements */
+    .biz-tenant-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .tenant-avatar {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      border-radius: 8px;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      user-select: none;
+    }
+    .biz-info-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .biz-title-line {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .biz-title {
+      font-size: 0.825rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .biz-sub-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.1rem;
+    }
+    .meta-dot {
+      color: #cbd5e1;
+      font-size: 0.7rem;
+    }
+    .meta-item {
+      font-size: 0.7rem;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .biz-slug {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      font-family: monospace;
+    }
+    .tag-pill-sm {
+      font-size: 0.625rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      text-transform: capitalize;
+    }
+    .contact-email {
+      font-size: 0.775rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    /* Free Trial Column */
+    .trial-col-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+    }
+    .trial-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.725rem;
+      font-weight: 700;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .trial-status-badge.active {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .trial-status-badge.expired {
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fed7aa;
+    }
+    .trial-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .btn-trial-edit {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 0.725rem;
+      font-weight: 600;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-trial-edit:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Modules Access Column */
+    .modules-col-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+    }
+    .modules-chips-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .chip-mod {
+      font-size: 0.625rem;
+      font-weight: 800;
+      padding: 0.15rem 0.38rem;
+      border-radius: 4px;
+      background: #f1f5f9;
+      color: #94a3b8;
+      border: 1px solid #e2e8f0;
+      letter-spacing: 0.02em;
+    }
+    .chip-mod.on {
+      background: #ecfdf5;
+      color: #059669;
+      border-color: #a7f3d0;
+    }
+    .btn-modules-manage {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.22rem 0.55rem;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #2563eb;
+      border-radius: 6px;
+      font-size: 0.725rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-modules-manage:hover {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 1px 4px rgba(37, 99, 235, 0.25);
+    }
+
+    .date-cell {
+      font-size: 0.775rem;
+      color: #64748b;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .status-dot-pulse {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    }
+    .btn-suspend-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.65rem;
+      background: #ffffff;
+      border: 1px solid #fca5a5;
+      color: #dc2626;
+      border-radius: 6px;
+      font-size: 0.725rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-suspend-action:hover {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #b91c1c;
+      box-shadow: 0 1px 3px rgba(239, 68, 68, 0.15);
+    }
+    .btn-activate-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.65rem;
+      background: #ffffff;
+      border: 1px solid #86efac;
+      color: #16a34a;
+      border-radius: 6px;
+      font-size: 0.725rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-activate-action:hover {
+      background: #f0fdf4;
+      border-color: #22c55e;
+      color: #15803d;
+      box-shadow: 0 1px 3px rgba(34, 197, 94, 0.15);
+    }
+
+    .member-count-pill {
+      font-size: 0.75rem;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .btn-preset {
+      padding: 0.4rem 0.5rem;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-preset:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+    .btn-preset-add {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .btn-preset-add:hover {
+      background: #d1fae5;
+      border-color: #6ee7b7;
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 1rem;
+    }
+    .modal-dialog {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+      animation: modalSlide 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes modalSlide {
+      from { transform: translateY(12px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .modal-title-box {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .modal-icon-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+    .close-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.25rem;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .close-btn:hover { color: #0f172a; }
+
+    /* Switch */
+    .switch { position: relative; display: inline-block; width: 34px; height: 18px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .2s; border-radius: 18px; }
+    .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 2px; bottom: 2px; background-color: white; transition: .2s; border-radius: 50%; }
+    input:checked + .slider { background-color: #10b981; }
+    input:checked + .slider:before { transform: translateX(16px); }
     .admin-page {
       padding: 0;
       background: transparent;
@@ -714,6 +1264,19 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
       outline: none;
     }
 
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .table-responsive::-webkit-scrollbar {
+      height: 6px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
     .data-table {
       width: 100%;
       border-collapse: collapse;
@@ -721,21 +1284,23 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
     }
 
     .data-table th {
-      padding: 0.85rem 1.25rem;
+      padding: 0.75rem 0.85rem;
       background: #f8fafc;
-      font-size: 0.725rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: #64748b;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
     }
 
     .data-table td {
-      padding: 0.95rem 1.25rem;
+      padding: 0.8rem 0.85rem;
       border-bottom: 1px solid #f1f5f9;
-      font-size: 0.875rem;
+      font-size: 0.825rem;
       color: #334155;
+      vertical-align: middle;
     }
 
     .biz-name-cell {
@@ -886,6 +1451,8 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
   `]
 })
 export class AdminComponent implements OnInit {
+  modulesService = inject(WorkspaceModulesService);
+
   isLoading = signal<boolean>(false);
   activeTab = signal<'payments' | 'businesses' | 'users' | 'audit'>('payments');
 
@@ -895,11 +1462,95 @@ export class AdminComponent implements OnInit {
   auditLogs = signal<AuditLogItem[]>([]);
   pendingPayments = signal<PendingPayment[]>([]);
 
+  selectedBizForModules = signal<AdminBusiness | null>(null);
+  editingModules = signal<WorkspaceModules>({ ...DEFAULT_MODULES });
+
+  selectedBizForTrial = signal<AdminBusiness | null>(null);
+  trialDaysInput = signal<number>(14);
+  isUpdatingTrial = signal<boolean>(false);
+
   businessSearchQuery = '';
   userSearchQuery = '';
 
   alertMessage = signal<string | null>(null);
   alertType = signal<'success' | 'error'>('success');
+
+  openTrialModal(biz: AdminBusiness): void {
+    this.selectedBizForTrial.set(biz);
+    this.trialDaysInput.set(biz.trialDaysRemaining && biz.trialDaysRemaining > 0 ? biz.trialDaysRemaining : 14);
+  }
+
+  setTrialPreset(days: number): void {
+    this.trialDaysInput.set(days);
+  }
+
+  addTrialDays(days: number): void {
+    const current = this.trialDaysInput();
+    this.trialDaysInput.set(Math.max(0, current + days));
+  }
+
+  saveBusinessTrial(): void {
+    const biz = this.selectedBizForTrial();
+    if (!biz) return;
+    const days = this.trialDaysInput();
+    this.isUpdatingTrial.set(true);
+    this.adminService.updateBusinessTrial(biz.id, days).subscribe({
+      next: () => {
+        this.isUpdatingTrial.set(false);
+        this.alertType.set('success');
+        this.alertMessage.set(`Successfully set free trial to ${days} days for "${biz.name}".`);
+        this.selectedBizForTrial.set(null);
+        this.loadAllData();
+      },
+      error: (err) => {
+        this.isUpdatingTrial.set(false);
+        this.alertType.set('error');
+        this.alertMessage.set(err?.error?.message || 'Failed to update trial days.');
+      }
+    });
+  }
+
+  isModOn(bizId: string, key: keyof WorkspaceModules): boolean {
+    return !!this.modulesService.getBusinessModules(bizId)[key];
+  }
+
+  getAvatarGradient(name: string): string {
+    const gradients = [
+      'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+      'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+      'linear-gradient(135deg, #06b6d4, #0e7490)',
+      'linear-gradient(135deg, #10b981, #047857)',
+      'linear-gradient(135deg, #f59e0b, #d97706)',
+      'linear-gradient(135deg, #ec4899, #be185d)'
+    ];
+    let hash = 0;
+    for (let i = 0; i < (name || '').length; i++) {
+      hash = (name.charCodeAt(i) + ((hash << 5) - hash)) % gradients.length;
+    }
+    return gradients[Math.abs(hash) % gradients.length];
+  }
+
+  openModulesModal(biz: AdminBusiness): void {
+    this.selectedBizForModules.set(biz);
+    this.editingModules.set(this.modulesService.getBusinessModules(biz.id));
+  }
+
+  toggleEditingModule(key: keyof WorkspaceModules, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.editingModules.set({
+      ...this.editingModules(),
+      [key]: checked
+    });
+  }
+
+  saveBusinessModules(): void {
+    const biz = this.selectedBizForModules();
+    if (!biz) return;
+    this.modulesService.setBusinessModules(biz.id, this.editingModules());
+    this.alertType.set('success');
+    this.alertMessage.set(`Successfully updated active modules for "${biz.name}".`);
+    this.selectedBizForModules.set(null);
+  }
 
   constructor(
     private adminService: AdminService,

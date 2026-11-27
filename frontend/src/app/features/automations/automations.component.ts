@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutomationService, AutomationRule, AutomationExecution, CreateAutomationRuleRequest } from '../../core/services/automation.service';
@@ -49,7 +49,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
               </svg>
             </div>
           </div>
-          <div class="kpi-number">{{ rules().length || 4 }}</div>
+          <div class="kpi-number">{{ activeRulesCount() }}</div>
           <div class="kpi-subtext">Active automated rules listening</div>
         </div>
 
@@ -65,7 +65,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
               </svg>
             </div>
           </div>
-          <div class="kpi-number">48</div>
+          <div class="kpi-number">{{ triggeredTodayCount() }}</div>
           <div class="kpi-subtext">Automated actions executed</div>
         </div>
 
@@ -83,7 +83,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
               </svg>
             </div>
           </div>
-          <div class="kpi-number">6 Alerts</div>
+          <div class="kpi-number">{{ escalationsCount() }} Alerts</div>
           <div class="kpi-subtext">Doctor triage SMS & push alerts</div>
         </div>
 
@@ -100,7 +100,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
               </svg>
             </div>
           </div>
-          <div class="kpi-number">99.8%</div>
+          <div class="kpi-number">{{ successRate() }}</div>
           <div class="kpi-subtext">Zero dropped webhook events</div>
         </div>
       </div>
@@ -118,7 +118,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
       <div class="toolbar-nav">
         <div class="tabs-pills">
           <button class="tab-pill-btn" [class.active]="activeTab() === 'RULES'" (click)="activeTab.set('RULES')">
-            Active Workflow Rules ({{ rules().length || 4 }})
+            Active Workflow Rules ({{ rules().length }})
           </button>
           <button class="tab-pill-btn" [class.active]="activeTab() === 'EXECUTIONS'" (click)="activeTab.set('EXECUTIONS'); loadExecutions()">
             Execution Logs & Audit History
@@ -155,19 +155,40 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
 
             <div class="rule-card-footer">
               <span class="rule-created">Created {{ formatDate(rule.createdAt) }}</span>
-              <button class="btn-del-rule" (click)="deleteRule(rule.id)" title="Delete Rule">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
-                Delete
-              </button>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <button class="btn-test-rule" (click)="testRule(rule)" [disabled]="isTestingRule() === rule.id" title="Verify this rule with a test run">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                  </svg>
+                  <span>{{ isTestingRule() === rule.id ? 'Testing...' : '⚡ Test Rule' }}</span>
+                </button>
+                <button class="btn-del-rule" (click)="deleteRule(rule.id)" title="Delete Rule">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        <div *ngIf="!isLoadingRules() && rules().length === 0" class="text-center py-5 text-muted">
-          <p>No automation rules configured yet. Click "+ Create Automation" to get started.</p>
+        <div *ngIf="!isLoadingRules() && rules().length === 0" class="empty-rules-box">
+          <div class="empty-icon-circle">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <h4 class="empty-title">No Automation Rules Configured</h4>
+          <p class="empty-subtitle">Configure automated WhatsApp greetings, AI escalation alerts, and follow-ups to run automatically.</p>
+          <button type="button" class="btn-create-empty" (click)="openCreateModal()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Create Your First Rule
+          </button>
         </div>
       </div>
 
@@ -581,6 +602,63 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
 
+    /* Empty Rules State */
+    .empty-rules-box {
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 3.5rem 2rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    }
+    .empty-icon-circle {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: #eff6ff;
+      color: #2563eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+    }
+    .empty-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 0.5rem;
+    }
+    .empty-subtitle {
+      font-size: 0.875rem;
+      color: #64748b;
+      max-width: 460px;
+      line-height: 1.5;
+      margin-bottom: 1.5rem;
+    }
+    .btn-create-empty {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 0.65rem 1.35rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.25);
+      transition: background 0.15s, transform 0.15s;
+    }
+    .btn-create-empty:hover {
+      background: #1d4ed8;
+      transform: translateY(-1px);
+    }
+
     /* Rules Grid */
     .rules-cards-grid {
       display: grid;
@@ -686,6 +764,29 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
 
     .btn-del-rule:hover {
       background: #fef2f2;
+    }
+
+    .btn-test-rule {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #2563eb;
+      font-size: 0.725rem;
+      font-weight: 700;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-test-rule:hover:not(:disabled) {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .btn-test-rule:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     /* Switch */
@@ -1048,8 +1149,51 @@ export class AutomationsComponent implements OnInit {
     private confirmDialog: ConfirmDialogService
   ) {}
 
+  isTestingRule = signal<string | null>(null);
+
+  activeRulesCount = computed(() => this.rules().filter(r => r.active).length);
+
+  triggeredTodayCount = computed(() => {
+    const list = this.executions();
+    if (!list || list.length === 0) return 0;
+    const todayStr = new Date().toDateString();
+    return list.filter(e => e.executedAt && new Date(e.executedAt).toDateString() === todayStr).length;
+  });
+
+  escalationsCount = computed(() => {
+    const list = this.executions();
+    if (!list || list.length === 0) return 0;
+    return list.filter(e => e.status !== 'SUCCESS').length;
+  });
+
+  successRate = computed(() => {
+    const list = this.executions();
+    if (!list || list.length === 0) return '100%';
+    const succ = list.filter(e => e.status === 'SUCCESS').length;
+    return ((succ / list.length) * 100).toFixed(1) + '%';
+  });
+
   ngOnInit(): void {
     this.loadRules();
+    this.loadExecutions();
+  }
+
+  testRule(rule: AutomationRule): void {
+    this.isTestingRule.set(rule.id);
+    this.automationService.testRule(rule.id).subscribe({
+      next: () => {
+        this.alertType = 'success';
+        this.alertMsg = `Automation rule "${rule.name}" triggered and verified successfully! Execution recorded in audit history.`;
+        this.isTestingRule.set(null);
+        this.loadExecutions();
+      },
+      error: (err) => {
+        this.alertType = 'error';
+        this.alertMsg = err?.error?.message || 'Failed to test automation rule';
+        this.isTestingRule.set(null);
+        this.loadExecutions();
+      }
+    });
   }
 
   loadRules(): void {

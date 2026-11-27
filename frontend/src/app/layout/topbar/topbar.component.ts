@@ -170,10 +170,11 @@ import { AuthService } from '../../core/services/auth.service';
     }
 
     .page-header-title {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.02em;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0b1220;
+      letter-spacing: -0.025em;
       margin: 0;
       line-height: 1.15;
     }

@@ -73,6 +73,10 @@ export class AutomationService {
     return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/rules/${id}`);
   }
 
+  testRule(id: string): Observable<ApiResponse<AutomationExecution>> {
+    return this.http.post<ApiResponse<AutomationExecution>>(`${this.apiUrl}/rules/${id}/test`, {});
+  }
+
   getExecutions(page = 0, size = 20): Observable<ApiResponse<PageResult<AutomationExecution>>> {
     const params = new HttpParams().set('page', page.toString()).set('size', size.toString());
     return this.http.get<ApiResponse<PageResult<AutomationExecution>>>(`${this.apiUrl}/executions`, { params });

@@ -27,6 +27,8 @@ export interface AdminBusiness {
   active?: boolean;
   onboardingCompleted: boolean;
   planName: string;
+  trialDaysRemaining?: number;
+  subscriptionStatus?: string;
   memberCount: number;
   createdAt: string;
 }
@@ -93,6 +95,10 @@ export class AdminService {
 
   updateBusinessStatus(id: string, active: boolean): Observable<ApiResponse<AdminBusiness>> {
     return this.http.patch<ApiResponse<AdminBusiness>>(`${this.baseUrl}/businesses/${id}/status`, { active });
+  }
+
+  updateBusinessTrial(id: string, trialDays: number): Observable<ApiResponse<any>> {
+    return this.http.patch<ApiResponse<any>>(`${this.baseUrl}/businesses/${id}/trial`, { trialDays });
   }
 
   getUsers(): Observable<ApiResponse<AdminUser[]>> {

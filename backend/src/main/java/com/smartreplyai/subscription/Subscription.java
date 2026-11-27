@@ -184,7 +184,7 @@ public class Subscription {
     }
 
     public long getDaysRemaining() {
-        if (!isTrial() || trialEndsAt == null) {
+        if (trialEndsAt == null) {
             return 0;
         }
         Instant now = Instant.now();

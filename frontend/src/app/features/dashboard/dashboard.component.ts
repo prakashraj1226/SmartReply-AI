@@ -5,6 +5,7 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { InboxService } from '../../core/services/inbox.service';
 import { DashboardStats } from '../../core/models/auth.models';
+import { WorkspaceModulesService } from '../../core/services/workspace-modules.service';
 import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
@@ -36,7 +37,12 @@ interface ConversationPreview {
           </div>
           <h1 class="hero-title">SmartReply AI Command Center</h1>
           <p class="hero-subtitle">
-            Real-time WhatsApp customer communications, automated AI resolution, and appointment bookings.
+            <span *ngIf="modulesService.isAppointmentsEnabled()">
+              Real-time WhatsApp customer communications, automated AI resolution, and appointment bookings.
+            </span>
+            <span *ngIf="!modulesService.isAppointmentsEnabled()">
+              Real-time WhatsApp customer communications, automated AI resolution, and autonomous bot replies.
+            </span>
           </p>
         </div>
         <div class="hero-actions">
@@ -113,8 +119,8 @@ interface ConversationPreview {
           <div class="kpi-subtext">1.4s average response speed</div>
         </div>
 
-        <!-- Card 4: Upcoming Bookings -->
-        <div class="kpi-card">
+        <!-- Card 4 (When Appointments Enabled): Upcoming Bookings -->
+        <div class="kpi-card" *ngIf="modulesService.isAppointmentsEnabled()">
           <div class="kpi-card-top">
             <div class="kpi-label-box">
               <span class="status-indicator purple"></span>
@@ -130,7 +136,28 @@ interface ConversationPreview {
             </div>
           </div>
           <div class="kpi-number">{{ displayBookings }}</div>
-          <div class="kpi-subtext">4 Scheduled for today</div>
+          <div class="kpi-subtext">Scheduled for today</div>
+        </div>
+
+        <!-- Card 4 (When Appointments Disabled / Auto Bot Mode): Auto Bot Resolved -->
+        <div class="kpi-card" *ngIf="!modulesService.isAppointmentsEnabled()">
+          <div class="kpi-card-top">
+            <div class="kpi-label-box">
+              <span class="status-indicator purple"></span>
+              <span class="kpi-label">AUTO BOT RESOLVED</span>
+            </div>
+            <div class="kpi-icon-box purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                <circle cx="12" cy="5" r="2"></circle>
+                <path d="M12 7v4"></path>
+                <line x1="8" y1="16" x2="8.01" y2="16"></line>
+                <line x1="16" y1="16" x2="16.01" y2="16"></line>
+              </svg>
+            </div>
+          </div>
+          <div class="kpi-number">{{ stats?.aiHandledConversations || 0 }}</div>
+          <div class="kpi-subtext">Handled autonomously by Auto Bot</div>
         </div>
       </div>
 
@@ -334,21 +361,23 @@ interface ConversationPreview {
     .dashboard-container {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.95rem;
       padding-bottom: 0.85rem;
+      animation: srFadeUp 0.45s ease both;
     }
 
-    /* 1. Glowing Hero Gradient Card (Reference 4) */
+    /* 1. Command-center hero */
     .hero-banner-card {
-      background: radial-gradient(120% 140% at 88% 12%, rgba(59, 130, 246, 0.32) 0%, rgba(37, 99, 235, 0.16) 40%, transparent 70%),
-                  radial-gradient(100% 100% at 12% 88%, rgba(99, 102, 241, 0.22) 0%, transparent 60%),
-                  linear-gradient(135deg, #091326 0%, #0d2149 55%, #081024 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 14px;
-      padding: 0.95rem 1.4rem;
-      min-height: 104px;
+      background:
+        radial-gradient(90% 120% at 92% 8%, rgba(45, 212, 191, 0.18) 0%, transparent 55%),
+        radial-gradient(80% 100% at 8% 90%, rgba(37, 99, 235, 0.28) 0%, transparent 55%),
+        linear-gradient(125deg, #06101c 0%, #0a1a33 48%, #0c2444 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 1.1rem 1.45rem;
+      min-height: 112px;
       color: #ffffff;
-      box-shadow: 0 10px 25px -5px rgba(11, 19, 41, 0.4), 0 2px 6px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 18px 40px -18px rgba(6, 16, 28, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       position: relative;
       overflow: hidden;
       display: flex;
@@ -362,22 +391,26 @@ interface ConversationPreview {
       content: '';
       position: absolute;
       inset: 0;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-      background-size: 16px 16px;
-      opacity: 0.35;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+      opacity: 0.45;
       pointer-events: none;
     }
 
     .hero-banner-glow {
       position: absolute;
-      top: -50px;
-      right: -40px;
-      width: 240px;
-      height: 240px;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.35) 0%, transparent 70%);
+      top: -60px;
+      right: -30px;
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 68%);
       border-radius: 50%;
       pointer-events: none;
-      filter: blur(10px);
+      filter: blur(8px);
+      animation: srPulseSoft 4.5s ease-in-out infinite;
     }
 
     .hero-content {
@@ -390,24 +423,24 @@ interface ConversationPreview {
       display: inline-flex;
       align-items: center;
       gap: 0.38rem;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(74, 222, 128, 0.32);
+      background: rgba(13, 148, 136, 0.18);
+      border: 1px solid rgba(45, 212, 191, 0.35);
       backdrop-filter: blur(8px);
-      padding: 0.2rem 0.6rem;
+      padding: 0.22rem 0.65rem;
       border-radius: 9999px;
       font-size: 0.625rem;
       font-weight: 800;
-      letter-spacing: 0.06em;
-      margin-bottom: 0.35rem;
-      color: #4ade80;
+      letter-spacing: 0.07em;
+      margin-bottom: 0.4rem;
+      color: #5eead4;
     }
 
     .pulse-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #4ade80;
-      box-shadow: 0 0 8px #4ade80;
+      background: #2dd4bf;
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
       animation: pulseDot 2s infinite;
     }
 
@@ -417,20 +450,21 @@ interface ConversationPreview {
     }
 
     .hero-title {
-      font-size: 1.25rem;
-      font-weight: 800;
-      letter-spacing: -0.025em;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
       color: #ffffff !important;
-      margin: 0 0 0.25rem;
-      line-height: 1.2;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      margin: 0 0 0.3rem;
+      line-height: 1.15;
     }
 
     .hero-subtitle {
-      font-size: 0.775rem;
-      color: #cbd5e1;
+      font-size: 0.785rem;
+      color: #94a3b8;
       margin: 0;
-      line-height: 1.4;
+      line-height: 1.45;
+      max-width: 36rem;
     }
 
     .hero-actions {
@@ -448,66 +482,72 @@ interface ConversationPreview {
       gap: 0.45rem;
       background: linear-gradient(135deg, #2563eb, #1d4ed8);
       color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      padding: 0.48rem 0.95rem;
-      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 0.52rem 1rem;
+      border-radius: 9px;
       font-size: 0.775rem;
       font-weight: 700;
       text-decoration: none;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45);
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.55);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
       cursor: pointer;
     }
 
     .btn-hero-primary:hover {
-      background: linear-gradient(135deg, #3b82f6, #2563eb);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.55);
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -8px rgba(37, 99, 235, 0.6);
     }
 
     .btn-hero-secondary {
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(8px);
-      color: #f1f5f9;
-      padding: 0.48rem 0.95rem;
-      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+      color: #e2e8f0;
+      padding: 0.52rem 1rem;
+      border-radius: 9px;
       font-size: 0.775rem;
       font-weight: 600;
       text-decoration: none;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
       cursor: pointer;
     }
 
     .btn-hero-secondary:hover {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.12);
       color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.35);
-      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.32);
+      transform: translateY(-2px);
     }
 
-    /* 2. Integrated 4-Column Stat Cards Row (Exact Reference 4 Style) */
+    /* 2. KPI strip */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 0.75rem;
+      gap: 0.8rem;
     }
 
     .kpi-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 0.75rem 0.95rem;
-      box-shadow: 0 2px 6px -1px rgba(0, 0, 0, 0.04), 0 1px 3px -1px rgba(0, 0, 0, 0.02);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      border-radius: 14px;
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
       position: relative;
       overflow: hidden;
-      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      animation: srFadeUp 0.5s ease both;
     }
+
+    .kpi-card:nth-child(1) { animation-delay: 0.05s; }
+    .kpi-card:nth-child(2) { animation-delay: 0.1s; }
+    .kpi-card:nth-child(3) { animation-delay: 0.15s; }
+    .kpi-card:nth-child(4) { animation-delay: 0.2s; }
 
     .kpi-card::before {
       content: '';
@@ -517,27 +557,27 @@ interface ConversationPreview {
       right: 0;
       height: 3px;
       background: transparent;
-      transition: all 0.22s ease;
+      transition: background 0.22s ease;
     }
 
     .kpi-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 20px -3px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(37, 99, 235, 0.06);
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px -12px rgba(15, 23, 42, 0.14);
       border-color: #cbd5e1;
     }
 
     .kpi-card:hover::before {
-      background: linear-gradient(90deg, #3b82f6, #93c5fd);
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
     }
 
-    /* Active accent on Card 1 */
     .kpi-card.active-accent {
-      border-color: #bfdbfe;
-      box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.14), 0 0 0 1px rgba(37, 99, 235, 0.15);
+      border-color: rgba(37, 99, 235, 0.35);
+      background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
+      box-shadow: 0 10px 28px -12px rgba(37, 99, 235, 0.28), 0 0 0 1px rgba(37, 99, 235, 0.08);
     }
 
     .kpi-card.active-accent::before {
-      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      background: linear-gradient(90deg, #1d4ed8, #38bdf8);
     }
 
     .kpi-card-top {
@@ -598,11 +638,12 @@ interface ConversationPreview {
     .kpi-icon-box.purple { background: #faf5ff; color: #7c3aed; border: 1px solid #f3e8ff; }
 
     .kpi-number {
-      font-size: 1.4rem;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #0b1220;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
       margin-bottom: 0.3rem;
     }
 
@@ -612,21 +653,27 @@ interface ConversationPreview {
       font-weight: 500;
     }
 
-    /* 3. Analytical Charts Row (Exact Reference 5 Style) */
+    /* 3. Charts */
     .analytics-row {
       display: grid;
-      grid-template-columns: 62% calc(38% - 0.75rem);
-      gap: 0.75rem;
+      grid-template-columns: 62% calc(38% - 0.8rem);
+      gap: 0.8rem;
+      animation: srFadeUp 0.55s ease 0.12s both;
     }
 
     .chart-card-large, .chart-card-donut {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 0.85rem 1.15rem;
-      box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      border-radius: 14px;
+      padding: 0.95rem 1.15rem;
+      box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .chart-card-large:hover, .chart-card-donut:hover {
+      box-shadow: 0 14px 28px -14px rgba(15, 23, 42, 0.12);
     }
 
     .chart-card-header {
@@ -638,10 +685,11 @@ interface ConversationPreview {
     }
 
     .chart-title {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.015em;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #0b1220;
+      letter-spacing: -0.02em;
       margin-bottom: 0.1rem;
     }
 
@@ -821,11 +869,12 @@ interface ConversationPreview {
 
     /* 4. Detailed Recent Enquiries Table Card (Reference 5 Style) */
     .table-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
       overflow: hidden;
+      animation: srFadeUp 0.55s ease 0.18s both;
     }
 
     .table-card-header {
@@ -862,10 +911,11 @@ interface ConversationPreview {
     }
 
     .table-title {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.015em;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #0b1220;
+      letter-spacing: -0.02em;
       margin: 0 0 0.1rem;
     }
 
@@ -1098,6 +1148,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('volumeChartCanvas') volumeCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('resolutionChartCanvas') resolutionCanvas!: ElementRef<HTMLCanvasElement>;
+
+  modulesService = inject(WorkspaceModulesService);
 
   stats: DashboardStats | null = null;
   selectedTimeframe = 'day';

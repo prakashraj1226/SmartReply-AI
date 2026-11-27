@@ -227,16 +227,17 @@ public class PlanLimitService {
         Subscription sub = getSubscriptionWithLock(businessId);
         checkTrialNotExpired(sub);
 
-        String planCode = sub.getPlan().getCode();
-        if ("STARTER".equalsIgnoreCase(planCode)) {
-            throw new BadRequestException("AI Assistant is not included in the Starter plan. Upgrade your plan to use it.");
-        }
-
         if (sub.isTrial()) {
             LocalDate today = LocalDate.now(ASIA_KOLKATA);
             int todayChats = getTodayAiChats(businessId, today);
             if (todayChats >= 10) {
-                throw new BadRequestException("You have reached your daily AI Assistant conversation limit of 10. Upgrade your plan for more conversations.");
+                throw new BadRequestException("You have reached your daily AI Assistant trial limit of 10 chats. Upgrade your plan for higher allowances.");
+            }
+        } else if ("STARTER".equalsIgnoreCase(sub.getPlan().getCode())) {
+            LocalDate today = LocalDate.now(ASIA_KOLKATA);
+            int todayChats = getTodayAiChats(businessId, today);
+            if (todayChats >= 30) {
+                throw new BadRequestException("You have reached your daily Starter plan AI Assistant limit of 30 chats. Upgrade to Growth for higher allowances.");
             }
         }
     }

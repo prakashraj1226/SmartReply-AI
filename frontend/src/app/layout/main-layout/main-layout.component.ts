@@ -30,7 +30,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
                 <strong>Your free trial has ended.</strong> Please upgrade your plan to continue using premium features.
               </span>
             </div>
-            <a routerLink="/subscriptions" class="btn-upgrade-banner">Upgrade Plan</a>
+            <a routerLink="/subscriptions" (click)="onUpgradeClick($event)" class="btn-upgrade-banner">Upgrade Plan</a>
           </div>
 
           <!-- Active Trial Warning (<= 3 days) -->
@@ -48,7 +48,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
                 </div>
               </div>
             </div>
-            <a routerLink="/subscriptions" class="btn-upgrade-banner btn-warning">Upgrade Plan</a>
+            <a routerLink="/subscriptions" (click)="onUpgradeClick($event)" class="btn-upgrade-banner btn-warning">Upgrade Plan</a>
           </div>
 
           <!-- Active Trial Normal (> 3 days) -->
@@ -66,7 +66,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
                 </div>
               </div>
             </div>
-            <a routerLink="/subscriptions" class="btn-upgrade-banner btn-info">Upgrade Plan</a>
+            <a routerLink="/subscriptions" (click)="onUpgradeClick($event)" class="btn-upgrade-banner btn-info">Upgrade Plan</a>
           </div>
         </div>
 
@@ -82,7 +82,7 @@ import { SubscriptionService } from '../../core/services/subscription.service';
       display: flex;
       height: 100vh;
       overflow: hidden;
-      background-color: var(--slate-50);
+      background: transparent;
     }
 
     .main-wrapper {
@@ -92,6 +92,9 @@ import { SubscriptionService } from '../../core/services/subscription.service';
       height: 100vh;
       min-width: 0;
       overflow: hidden;
+      background:
+        radial-gradient(900px 420px at 85% -5%, rgba(37, 99, 235, 0.07), transparent 60%),
+        radial-gradient(700px 380px at 0% 30%, rgba(13, 148, 136, 0.05), transparent 55%);
     }
 
     .trial-banner-container {
@@ -267,6 +270,16 @@ export class MainLayoutComponent implements OnInit {
   );
 
   readonly hideTrialBanner = computed(() => (this.urlPath() || '').startsWith('/inbox'));
+
+  onUpgradeClick(event: Event): void {
+    if ((this.router.url || '').startsWith('/subscriptions')) {
+      event.preventDefault();
+      const el = document.querySelector('.plans-container');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  }
 
   ngOnInit(): void {
     this.subscriptionService.refreshSubscription();

@@ -16,6 +16,8 @@ public class AdminBusinessDto {
     private boolean isActive;
     private boolean onboardingCompleted;
     private String planName;
+    private long trialDaysRemaining;
+    private String subscriptionStatus;
     private long memberCount;
     private Instant createdAt;
 
@@ -94,6 +96,22 @@ public class AdminBusinessDto {
 
     public void setPlanName(String planName) {
         this.planName = planName;
+    }
+
+    public long getTrialDaysRemaining() {
+        return trialDaysRemaining;
+    }
+
+    public void setTrialDaysRemaining(long trialDaysRemaining) {
+        this.trialDaysRemaining = trialDaysRemaining;
+    }
+
+    public String getSubscriptionStatus() {
+        return subscriptionStatus;
+    }
+
+    public void setSubscriptionStatus(String subscriptionStatus) {
+        this.subscriptionStatus = subscriptionStatus;
     }
 
     public long getMemberCount() {

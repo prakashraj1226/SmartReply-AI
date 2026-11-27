@@ -101,6 +101,23 @@ public class SubscriptionService {
     }
 
     @Transactional
+    public SubscriptionDetailsDto updateBusinessTrialDays(UUID businessId, int days) {
+        Subscription sub = getOrInitSubscription(businessId);
+        Instant now = Instant.now();
+        Instant end = now.plus(Math.max(0, days), ChronoUnit.DAYS);
+        sub.setTrialEndsAt(end);
+        sub.setTrialStatus(days > 0 ? "ACTIVE" : "EXPIRED");
+        if (days > 0) {
+            sub.setStatus("TRIALING");
+        } else {
+            sub.setStatus("EXPIRED");
+        }
+        sub.setCurrentPeriodEnd(end);
+        subscriptionRepository.save(sub);
+        return getSubscriptionDetails(businessId);
+    }
+
+    @Transactional
     public SubscriptionDetailsDto getSubscriptionDetails(UUID businessId) {
         Subscription sub = getOrInitSubscription(businessId);
         SubscriptionPlan plan = sub.getPlan();
